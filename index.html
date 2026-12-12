@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>قارئ الكتب الرسمية إلى Excel</title>
-<meta name="claude:search" content="أداة تقرأ الكتب الرسمية بصيغة PDF وتستخرج منها عنوان الكتاب (الموضوع) ورقمه وتاريخه واسم الموقّع، ثم تسجّلها في جدول قابل للتصحيح وتصدّره إلى ملف Excel. تدعم الملفات الممسوحة ضوئياً بالتعرف الضوئي على الحروف. واجهة عربية بيضاء مع زر للوضع الداكن. سجل الصادر والوارد، PDF to Excel.">
+<meta name="claude:search" content="أداة تقرأ الكتب الرسمية بصيغة PDF وتستخرج منها عنوان الكتاب (الموضوع) ورقمه وتاريخه واسم الموقّع، ثم تسجّلها في جدول قابل للتصحيح وتصدّره إلى ملف Excel. تقرأ الكتب الممسوحة ضوئياً وخط اليد بالذكاء الاصطناعي أو بالتعرف الضوئي على الحروف. واجهة عربية بيضاء مع زر للوضع الداكن. سجل الصادر والوارد، PDF to Excel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -67,6 +67,7 @@ header p{margin:10px 0 0;max-width:62ch;color:var(--mut)}
   </div>
   <div class="opts">
     <h2>الخيارات</h2>
+    <label class="chk" id="aiBox" hidden><input type="checkbox" id="ai" checked><span>القراءة بالذكاء الاصطناعي<br><span class="small">أدق بكثير، ويقرأ الكتب الممسوحة وخط اليد</span></span></label>
     <label class="chk"><input type="checkbox" id="ocr" checked><span>قراءة الكتب الممسوحة ضوئياً<br><span class="small">أبطأ، وتحتاج اتصالاً بالإنترنت في أول مرة</span></span></label>
     <div>
       <label class="btn" for="base">إلحاق بملف Excel سابق</label>
@@ -97,7 +98,7 @@ td.subj{min-width:260px}
 td.n,td.src{color:var(--mut);font-size:13px;white-space:nowrap}
 td.src{max-width:200px;white-space:normal;overflow-wrap:anywhere}
 .tag{display:inline-block;padding:0 8px;border-radius:20px;font-size:12px;background:var(--soft);margin-top:4px}
-.tag.ocr{color:var(--acc)}.tag.bad{color:var(--warn)}
+.tag.ocr{color:var(--acc)}.tag.ai{color:var(--ok)}.tag.bad{color:var(--warn)}
 td.act{white-space:nowrap}
 td.act button{min-height:34px;padding:0 10px;font-size:14px}
 tr.raw td{background:var(--soft)}
@@ -130,7 +131,11 @@ const F=[['subj','عنوان الكتاب'],['num','رقم الكتاب'],['date
 const KEY='kutub.rows';
 let rows=[];try{rows=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){rows=[]}
 let baseWb=null,dl=null,ocrW=null,open=-1;
-if(window.claude&&claude.use){claude.use('downloads').then(d=>{dl=d}).catch(()=>{})}
+let ai=null,aiMax=1;
+if(window.claude&&claude.use){
+  claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+  claude.use('sample').then(async s=>{if(!s)return;const lim=await s.limits().catch(()=>null);if(lim&&lim.images){ai=s;aiMax=Math.max(1,lim.images.maxCount);$('#aiBox').hidden=false}}).catch(()=>{});
+}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t.h);t.h=setTimeout(()=>t.style.display='none',4000)}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(rows))}catch(e){}}
 
@@ -144,7 +149,7 @@ function fields(lines){
   let num='',date='',subj='',sig='',si=-1;
   L.forEach((l,i)=>{
     if(!num){const m=l.match(/(?:^|\s)(?:العدد|الرقم|رقم الكتاب|No\.?)\s*[:：\/\-–]?\s*(.*)/i);
-      if(m){let v=m[1].split(/التاريخ|التأريخ|Date/i)[0].replace(/^[\s:\/\-–]+|[\s:\-–]+$/g,'');if(!v&&L[i+1]&&/\d/.test(L[i+1]))v=L[i+1].split(/التاريخ|التأريخ/)[0].trim();num=v}}
+      if(m){let v=m[1].split(/التاريخ|التأريخ|Date/i)[0].replace(/^[\s:\/\-–]+|[\s:\-–]+$/g,'');if(!v&&L[i+1]&&/\d/.test(L[i+1]))v=L[i+1].split(/التاريخ|التأريخ/)[0].trim();num=/\d/.test(v)?v:''}}
     if(!date){const m=l.match(/(?:التاريخ|التأريخ|Date)\s*[:：\/\-–]?\s*(.*)/i);
       if(m){const d=(m[1]||L[i+1]||'').match(DATE);if(d)date=d[0].replace(/\s/g,'')}}
     if(!subj){const m=l.match(/(?:^|\s)الموضوع\s*[:：\/\-–]?\s*(.+)/);if(m){subj=m[1].trim();si=i}}
@@ -181,13 +186,40 @@ async function ocrPage(page){
   if(!ocrW){
     if(!window.Tesseract)await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
     $('#status').textContent='تحميل أداة القراءة الضوئية للمرة الأولى…';
-    ocrW=await Tesseract.createWorker('ara+eng');
+    ocrW=await Tesseract.createWorker('ara');
   }
   const vp=page.getViewport({scale:2.5}),c=document.createElement('canvas');
   c.width=vp.width;c.height=vp.height;
   await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
   const {data}=await ocrW.recognize(c);
   return data.text.split('\n');
+}
+
+async function aiImages(doc){
+  const p=await doc.getPage(1),vp=p.getViewport({scale:3}),c=document.createElement('canvas');
+  c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+  const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+  await p.render({canvasContext:ctx,viewport:vp}).promise;
+  const crop=(a,b)=>{const k=document.createElement('canvas');k.width=c.width;k.height=Math.round(c.height*(b-a));k.getContext('2d').drawImage(c,0,-Math.round(c.height*a));return k};
+  const blob=k=>new Promise(ok=>k.toBlob(ok,'image/jpeg',.85));
+  return Promise.all([c,crop(0,.3),crop(.45,1)].slice(0,aiMax).map(blob));
+}
+async function aiRead(doc,lines){
+  const imgs=await aiImages(doc);
+  const txt=lines.map(norm).filter(Boolean).join('\n').slice(0,4000);
+  const prompt=`The images show page 1 of an Iraqi official letter (كتاب رسمي).
+Image 1 is the full page.${imgs.length>1?' Image 2 is the enlarged top part (letterhead with العدد and التاريخ).':''}${imgs.length>2?' Image 3 is the enlarged lower part (signature block).':''}
+Parts may be handwritten, stamped or behind a watermark. Read carefully and extract:
+- subj: the letter's subject, written after "الموضوع" or "م/". Arabic text exactly as written.
+- num: the letter number, written after "العدد" or "الرقم" (often handwritten). Keep letters and slashes in the order they are read right-to-left; write digits as Western digits 0-9.
+- date: the letter date, written after "التاريخ" (the printed year may be combined with handwritten day and month). Format YYYY/MM/DD with Western digits.
+- sig: the full name of the person who SIGNED the letter, as printed or written above their position (e.g. العميد، رئيس القسم، المدير), including an academic title such as "أ.د." if present. Not the addressee (إلى) and not anyone in the copy list (نسخة منه).
+Use "" for anything that is not present or not legible. Do not guess or invent.
+${txt?'Text extracted from the PDF (may be incomplete or in wrong order):\n'+txt+'\n':''}
+Reply with only JSON: {"subj":"","num":"","date":"","sig":""}`;
+  const j=await ai.json(prompt,{images:imgs});
+  const g=k=>norm(typeof j?.[k]==='string'?j[k]:'');
+  return{subj:g('subj'),num:g('num'),date:g('date').replace(/\s/g,''),sig:g('sig')};
 }
 
 async function readPdf(f){
@@ -204,6 +236,18 @@ async function readPdf(f){
     if(pl.join('').replace(/\s/g,'').length<20)scanned.push(page);else lines.push(...pl);
   }
   r.src='نصي';
+  if(ai&&$('#ai').checked){
+    try{
+      $('#status').textContent=`${f.name}: القراءة بالذكاء الاصطناعي…`;
+      const j=await aiRead(doc,lines);
+      doc.destroy();
+      Object.assign(r,j,{src:'ذكاء اصطناعي',raw:lines.map(norm).filter(Boolean).join('\n').slice(0,6000)});
+      return r;
+    }catch(e){
+      if(e&&['not_granted','sampling_disabled','not_declared','images_unavailable','capability_disabled','capability_removed'].includes(e.code)){ai=null;$('#aiBox').hidden=true}
+      toast(e&&e.code==='rate_limited'?'تم بلوغ حد الاستخدام، سأكمل بالطريقة العادية':'تعذّرت القراءة بالذكاء الاصطناعي، سأكمل بالطريقة العادية');
+    }
+  }
   if(!lines.length&&scanned.length){
     if(!$('#ocr').checked){r.src='ممسوح ضوئياً';}
     else{
@@ -219,7 +263,7 @@ async function readPdf(f){
 
 /* ===== الجدول ===== */
 function render(){
-  const tags=s=>`<span class="tag ${/ضوئية$/.test(s)?'ocr':/ممسوح|تالف|محمي/.test(s)?'bad':''}">${esc(s)}</span>`;
+  const tags=s=>`<span class="tag ${s==='ذكاء اصطناعي'?'ai':/ضوئية$/.test(s)?'ocr':/ممسوح|تالف|محمي/.test(s)?'bad':''}">${esc(s)}</span>`;
   $('#tb').innerHTML=rows.map((r,i)=>`<tr>
     <td class="n">${i+1}</td>
     ${F.map(([k])=>`<td contenteditable="plaintext-only" data-i="${i}" data-k="${k}" class="${k==='subj'?'subj ':''}${r[k]?'':'miss'}">${esc(r[k])}</td>`).join('')}
