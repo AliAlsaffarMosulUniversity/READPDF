@@ -33,7 +33,7 @@ header p{margin:10px 0 0;max-width:62ch;color:var(--mut)}
 <header><div class="wrap">
 <div>
 <h1>قارئ الكتب الرسمية إلى Excel</h1>
-<p>أضف الكتب الرسمية بصيغة PDF. يستخرج البرنامج عنوان الكتاب ورقمه وتاريخه واسم الموقّع، ويسجّلها في جدول تستطيع تصحيحه، ثم تنزّله كملف Excel.</p>
+<p>أضف الكتب الرسمية بصيغة PDF أو صور JPG وPNG وWebP. يستخرج البرنامج عنوان الكتاب ورقمه وتاريخه واسم الموقّع، ويسجّلها في جدول تستطيع تصحيحه، ثم تنزّله كملف Excel.</p>
 </div>
 <button id="theme" aria-label="تبديل الوضع">الوضع الداكن</button>
 </div></header>
@@ -59,9 +59,9 @@ header p{margin:10px 0 0;max-width:62ch;color:var(--mut)}
 <section class="top">
   <div>
     <label id="drop" for="pick">
-      <div><b>اسحب الكتب الرسمية (PDF) إلى هنا</b><span>أو اضغط لاختيار ملف أو أكثر</span></div>
+      <div><b>اسحب ملفات PDF أو الصور إلى هنا</b><span>أو اضغط لاختيار ملف أو أكثر</span></div>
     </label>
-    <input id="pick" type="file" accept="application/pdf,.pdf" multiple hidden>
+    <input id="pick" type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple hidden>
     <div id="bar"><i></i></div>
     <div id="status">جاهز.</div>
   </div>
@@ -182,17 +182,21 @@ function pageLines(items){
 }
 
 function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
-async function ocrPage(page){
+async function recognizeImage(image){
   if(!ocrW){
     if(!window.Tesseract)await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
     $('#status').textContent='تحميل أداة القراءة الضوئية للمرة الأولى…';
-    ocrW=await Tesseract.createWorker('ara');
+    ocrW=await Tesseract.createWorker('ara+eng');
   }
+  const {data}=await ocrW.recognize(image);
+  return data.text.split('\n');
+}
+
+async function ocrPage(page){
   const vp=page.getViewport({scale:2.5}),c=document.createElement('canvas');
   c.width=vp.width;c.height=vp.height;
   await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
-  const {data}=await ocrW.recognize(c);
-  return data.text.split('\n');
+  return recognizeImage(c);
 }
 
 async function aiImages(doc){
@@ -204,8 +208,7 @@ async function aiImages(doc){
   const blob=k=>new Promise(ok=>k.toBlob(ok,'image/jpeg',.82));
   return Promise.all([c,crop(0,.3),crop(.45,1)].slice(0,aiMax).map(blob));
 }
-async function aiRead(doc,lines){
-  const imgs=await aiImages(doc);
+async function aiRead(imgs,lines){
   const txt=lines.map(norm).filter(Boolean).join('\n').slice(0,4000);
   const prompt=`The images show page 1 of an Iraqi official letter (كتاب رسمي).
 Image 1 is the full page.${imgs.length>1?' Image 2 is the enlarged top part (letterhead with العدد and التاريخ).':''}${imgs.length>2?' Image 3 is the enlarged lower part (signature block).':''}
@@ -239,7 +242,7 @@ async function readPdf(f){
   if(ai&&$('#ai').checked){
     try{
       $('#status').textContent=`${f.name}: القراءة بالذكاء الاصطناعي…`;
-      const j=await aiRead(doc,lines);
+      const j=await aiRead(await aiImages(doc),lines);
       doc.destroy();
       Object.assign(r,j,{src:'ذكاء اصطناعي',raw:lines.map(norm).filter(Boolean).join('\n').slice(0,6000)});
       return r;
@@ -249,10 +252,10 @@ async function readPdf(f){
       $('#status').textContent=`تعذّرت القراءة بالذكاء الاصطناعي — السبب: ${r.aiErr}`;
     }
   }
-  if(!lines.length&&scanned.length){
+  if(scanned.length){
     if(!$('#ocr').checked){r.src='ممسوح ضوئياً';}
     else{
-      try{for(let i=0;i<scanned.length;i++){$('#status').textContent=`${f.name}: قراءة ضوئية للصفحة ${i+1} من ${scanned.length}…`;lines.push(...await ocrPage(scanned[i]))}r.src='قراءة ضوئية'}
+      try{for(let i=0;i<scanned.length;i++){$('#status').textContent=`${f.name}: قراءة ضوئية للصفحة ${i+1} من ${scanned.length}…`;lines.push(...await ocrPage(scanned[i]))}r.src=r.src==='نصي'&&want.length>scanned.length?'نصي وقراءة ضوئية':'قراءة ضوئية'}
       catch(e){r.src='ممسوح ضوئياً — تعذّرت القراءة هنا'}
     }
   }
@@ -262,6 +265,30 @@ async function readPdf(f){
   return r;
 }
 
+function isPdf(file){
+  return /\.pdf$/i.test(file.name)||file.type==='application/pdf';
+}
+
+function isImage(file){
+  return /\.(jpe?g|png|webp)$/i.test(file.name)||/^image\/(jpeg|png|webp)$/i.test(file.type);
+}
+
+async function readFile(file){
+  if(isPdf(file))return readPdf(file);
+  const result={file:file.name,subj:'',num:'',date:'',sig:'',raw:'',src:'صورة — القراءة الضوئية متوقفة'};
+  if(!$('#ocr').checked)return result;
+  try{
+    const lines=await recognizeImage(file);
+    return Object.assign(result,fields(lines),{
+      raw:lines.map(norm).filter(Boolean).join('\n').slice(0,6000),
+      src:'قراءة ضوئية'
+    });
+  }catch{
+    result.src='صورة — تعذّرت القراءة';
+    return result;
+  }
+}
+
 /* ===== الجدول ===== */
 function render(){
   const tags=s=>`<span class="tag ${s==='ذكاء اصطناعي'?'ai':/ضوئية$/.test(s)?'ocr':/ممسوح|تالف|محمي/.test(s)?'bad':''}">${esc(s)}</span>`;
@@ -269,20 +296,20 @@ function render(){
     <td class="n">${i+1}</td>
     ${F.map(([k])=>`<td contenteditable="plaintext-only" data-i="${i}" data-k="${k}" class="${k==='subj'?'subj ':''}${r[k]?'':'miss'}">${esc(r[k])}</td>`).join('')}
     <td class="src">${esc(r.file)}<br>${tags(r.src)}${r.aiErr?`<br><span class="tag bad">خطأ: ${esc(r.aiErr)}</span>`:''}</td>
-    <td class="act">${ai&&r.src!=='ذكاء اصطناعي'&&FILES.has(r.id)?`<button data-re="${i}">أعد القراءة</button> `:''}<button data-raw="${i}">${open===i?'إخفاء النص':'النص'}</button> <button data-del="${i}">حذف</button></td>
+    <td class="act">${ai&&r.src!=='ذكاء اصطناعي'&&FILES.has(r.id)&&isPdf(FILES.get(r.id))?`<button data-re="${i}">أعد القراءة</button> `:''}<button data-raw="${i}">${open===i?'إخفاء النص':'النص'}</button> <button data-del="${i}">حذف</button></td>
   </tr>${open===i?`<tr class="raw"><td colspan="7"><pre>${esc(r.raw||'لا يوجد نص مستخرج.')}</pre></td></tr>`:''}`).join('');
   $('#empty').style.display=rows.length?'none':'block';
   $('#save').disabled=$('#clear').disabled=!rows.length;
 }
 
 async function handle(list){
-  list=[...list].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');
-  if(!list.length){toast('اختر ملفات PDF فقط');return}
+  list=[...list].filter(f=>isPdf(f)||isImage(f));
+  if(!list.length){toast('اختر ملفات PDF أو صور JPG أو PNG أو WebP');return}
   for(let i=0;i<list.length;i++){
     $('#bar i').style.width=(i/list.length*100)+'%';
     $('#status').textContent=`قراءة ${list[i].name}…`;
     const id=Date.now()+'-'+i;FILES.set(id,list[i]);
-    let r;try{r=await readPdf(list[i])}catch(e){r={file:list[i].name,subj:'',num:'',date:'',sig:'',src:'تعذّرت القراءة',raw:''}}
+    let r;try{r=await readFile(list[i])}catch(e){r={file:list[i].name,subj:'',num:'',date:'',sig:'',src:'تعذّرت القراءة',raw:''}}
     r.id=id;rows.push(r);
     persist();render();
   }
