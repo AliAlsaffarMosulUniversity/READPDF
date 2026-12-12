@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>قارئ PDF إلى Excel</title>
-<meta name="claude:search" content="أداة تقرأ ملفات PDF وتستخرج معلوماتها: عدد الصفحات والحجم والعنوان والمؤلف وتواريخ الإنشاء والتعديل ونوع المحتوى وبداية النص. تعرض النتائج في جدول وتصدّرها إلى ملف Excel، مع إمكانية الإلحاق بملف Excel سابق. واجهة عربية بيضاء مع شريط أزرق ومنطقة سحب وإفلات. PDF metadata extractor to xlsx log.">
+<meta name="claude:search" content="أداة تقرأ ملفات PDF وتستخرج معلوماتها: عدد الصفحات والحجم والعنوان والمؤلف وتواريخ الإنشاء والتعديل ونوع المحتوى وبداية النص. تعرض النتائج في جدول وتصدّرها إلى ملف Excel، مع إمكانية الإلحاق بملف Excel سابق. واجهة عربية بيضاء مع زر للتبديل بين الوضع الفاتح والداكن ومنطقة سحب وإفلات. PDF metadata extractor to xlsx log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -26,13 +26,18 @@ button:disabled{opacity:.45;cursor:default}
 <body>
 
 <style>
-header{background:var(--band);color:#fff;padding:34px 0 30px}
+header{background:var(--bg);color:var(--ink);padding:30px 0 26px;border-bottom:1px solid var(--line)}
+header .wrap{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+#theme{flex:none}
 header h1{margin:0;font-size:clamp(32px,6vw,48px);line-height:1.1;font-weight:700}
-header p{margin:10px 0 0;max-width:60ch;opacity:.92}
+header p{margin:10px 0 0;max-width:60ch;color:var(--mut)}
 </style>
 <header><div class="wrap">
+<div>
 <h1>قارئ PDF إلى Excel</h1>
 <p>اسحب ملفات PDF هنا. يقرأ البرنامج معلومات كل ملف ويسجّلها في جدول. ثم نزّل الجدول كملف Excel.</p>
+</div>
+<button id="theme" aria-label="تبديل الوضع">الوضع الداكن</button>
 </div></header>
 
 <style>
@@ -234,6 +239,12 @@ $('#save').addEventListener('click',async()=>{
   if(window.claude){toast('التنزيل غير متاح في هذا العرض');return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 });
+
+const TK='pdf2xl.theme';
+function setTheme(t){document.documentElement.dataset.theme=t;$('#theme').textContent=t==='dark'?'الوضع الفاتح':'الوضع الداكن';try{localStorage.setItem(TK,t)}catch(e){}}
+let th='light';try{th=localStorage.getItem(TK)||'light'}catch(e){}
+setTheme(th);
+$('#theme').addEventListener('click',()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
 
 render();
 }
