@@ -11,6 +11,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf5);--mut:light-dark(#5d6170,#a3a6b8);--line:light-dark(#e3e5ec,#262a3d);--soft:light-dark(#f5f6fa,#161829);--acc:light-dark(#1d2bd8,#7f8bff);--ok:light-dark(#0b7a43,#4fd18b);--warn:light-dark(#b4530a,#f0a35e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
 .wrap{max-width:1240px;margin:0 auto;padding:0 18px}
 button,input,label.btn{font:inherit;font-size:16px}
@@ -54,6 +55,12 @@ header p{margin:10px 0 0;max-width:62ch;color:var(--mut)}
 #bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:14px}
 #bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 #status{min-height:26px;margin-top:6px;font-size:15px;color:var(--mut)}
+.uo{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:10px}
+#uoBox{display:grid;gap:8px}
+#uoBox input[type=text],#uoBox input[type=password]{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%;font-size:15px}
+#uoBox .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#uoState.ok{color:var(--ok)}#uoState.bad{color:var(--warn)}
+.uo a{color:var(--acc);font-size:14px}
 </style>
 <main class="wrap">
 <section class="top">
@@ -69,6 +76,16 @@ header p{margin:10px 0 0;max-width:62ch;color:var(--mut)}
     <h2>الخيارات</h2>
     <label class="chk" id="aiBox" hidden><input type="checkbox" id="ai" checked><span>القراءة بالذكاء الاصطناعي<br><span class="small">أدق بكثير، ويقرأ الكتب الممسوحة وخط اليد</span></span></label>
     <label class="chk"><input type="checkbox" id="ocr" checked><span>قراءة الكتب الممسوحة ضوئياً<br><span class="small">أبطأ، وتحتاج اتصالاً بالإنترنت في أول مرة</span></span></label>
+    <div class="uo">
+      <label class="chk"><input type="checkbox" id="uo"><span>القراءة بأداة Unlimited-OCR<br><span class="small">أداة بايدو لقراءة الكتب الممسوحة. تحتاج خادماً يعمل على كرت شاشة</span></span></label>
+      <div id="uoBox" hidden>
+        <input type="text" id="uoUrl" dir="ltr" placeholder="https://….trycloudflare.com" aria-label="رابط الخادم">
+        <input type="password" id="uoKey" dir="ltr" placeholder="المفتاح" aria-label="مفتاح الخادم">
+        <div class="row"><button id="uoTest">اختبار الاتصال</button><span id="uoState" class="small"></span></div>
+        <label class="chk"><input type="checkbox" id="uoAll"><span>استخدمها للكتب النصية أيضاً<br><span class="small">للتجربة والمقارنة فقط</span></span></label>
+        <a href="https://colab.research.google.com/github/AliAlsaffarMosulUniversity/readpdf/blob/main/server/Unlimited_OCR_Colab.ipynb" target="_blank" rel="noopener">تشغيل الخادم مجاناً على Google Colab</a>
+      </div>
+    </div>
     <div>
       <label class="btn" for="base">إلحاق بملف Excel سابق</label>
       <input id="base" type="file" accept=".xlsx,.xls" hidden>
@@ -98,7 +115,7 @@ td.subj{min-width:260px}
 td.n,td.src{color:var(--mut);font-size:13px;white-space:nowrap}
 td.src{max-width:200px;white-space:normal;overflow-wrap:anywhere}
 .tag{display:inline-block;padding:0 8px;border-radius:20px;font-size:12px;background:var(--soft);margin-top:4px}
-.tag.ocr{color:var(--acc)}.tag.ai{color:var(--ok)}.tag.bad{color:var(--warn)}
+.tag.ocr{color:var(--acc)}.tag.ai{color:var(--ok)}.tag.uo{color:#8a3ffc}.tag.bad{color:var(--warn)}
 td.act{white-space:nowrap}
 td.act button{min-height:34px;padding:0 10px;font-size:14px}
 tr.raw td{background:var(--soft)}
@@ -114,7 +131,7 @@ footer{margin:40px 0 30px;font-size:14px;color:var(--mut)}
   </table></div>
   <div class="empty" id="empty">لا توجد كتب بعد. أضف كتاباً رسمياً بصيغة PDF للبدء.</div>
 </section>
-<footer>تتم القراءة داخل المتصفح فقط، ولا يُرفع أي ملف إلى خادم. الاستخراج تلقائي، فراجع الخانات قبل التنزيل.</footer>
+<footer>تتم القراءة داخل المتصفح. عند تفعيل Unlimited-OCR تُرسَل صور الصفحات إلى الخادم الذي تضع رابطه أنت فقط. الاستخراج تلقائي، فراجع الخانات قبل التنزيل.</footer>
 </main>
 
 <div id="toast" style="position:fixed;bottom:18px;inset-inline:18px;margin:auto;max-width:420px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;display:none;text-align:center"></div>
@@ -138,6 +155,36 @@ if(window.claude&&claude.use){
 }
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t.h);t.h=setTimeout(()=>t.style.display='none',4000)}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(rows))}catch(e){}}
+
+/* ===== Unlimited-OCR (خادم خارجي على كرت شاشة) ===== */
+const UK='uocr.cfg';
+let uo={on:false,url:'',key:'',all:false};try{uo=Object.assign(uo,JSON.parse(localStorage.getItem(UK)||'{}'))}catch(e){}
+const uoSave=()=>{try{localStorage.setItem(UK,JSON.stringify(uo))}catch(e){}};
+const uoOn=()=>uo.on&&/^https?:\/\//.test(uo.url);
+const uoBase=()=>uo.url.trim().replace(/\/+$/,'');
+async function uoFetch(path,opt={}){
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),opt.timeout||300000);
+  try{
+    const res=await fetch(uoBase()+path,{...opt,signal:ctl.signal,headers:{'x-api-key':uo.key||''}});
+    let j=null;try{j=await res.json()}catch(e){}
+    if(!res.ok)throw new Error((j&&j.detail)||('HTTP '+res.status));
+    return j;
+  }catch(e){throw new Error(e.name==='AbortError'?'انتهت مهلة الخادم':(e.message==='Failed to fetch'?'تعذّر الوصول إلى الخادم':e.message))}
+  finally{clearTimeout(t)}
+}
+async function uoRead(blobs,names){
+  const fd=new FormData();
+  blobs.forEach((b,i)=>fd.append('files',b,names?.[i]||`page_${i+1}.jpg`));
+  const j=await uoFetch('/ocr',{method:'POST',body:fd});
+  return{lines:String(j.text||'').split('\n'),pages:j.pages,seconds:j.seconds};
+}
+async function pageBlob(page){
+  const vp=page.getViewport({scale:2.2}),c=document.createElement('canvas');
+  c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+  const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+  await page.render({canvasContext:ctx,viewport:vp}).promise;
+  return new Promise(ok=>c.toBlob(ok,'image/jpeg',.9));
+}
 
 /* ===== استخراج الحقول من نص الكتاب ===== */
 const norm=s=>s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/ـ/g,'').replace(/\s+/g,' ').trim();
@@ -231,9 +278,9 @@ async function readPdf(f){
   try{doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise}
   catch(e){r.src=e&&e.name==='PasswordException'?'محمي بكلمة مرور':'ملف تالف';return r}
   const want=[...new Set([1,2,3,doc.numPages])].filter(p=>p<=doc.numPages);
-  let lines=[],scanned=[];
+  let lines=[],scanned=[],pages=[];
   for(const p of want){
-    const page=await doc.getPage(p);const tc=await page.getTextContent();
+    const page=await doc.getPage(p);pages.push(page);const tc=await page.getTextContent();
     const items=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>{const t=i.transform;return{s:i.str,x:t[4],y:t[5],w:i.width,h:Math.hypot(t[2],t[3])||10}});
     const pl=pageLines(items);
     if(pl.join('').replace(/\s/g,'').length<20)scanned.push(page);else lines.push(...pl);
@@ -251,6 +298,16 @@ async function readPdf(f){
       r.aiErr=(e&&(e.code||e.message))||String(e);
       $('#status').textContent=`تعذّرت القراءة بالذكاء الاصطناعي — السبب: ${r.aiErr}`;
     }
+  }
+  if(uoOn()&&(scanned.length||uo.all)){
+    const use=uo.all?pages:scanned;
+    try{
+      $('#status').textContent=`${f.name}: القراءة بـ Unlimited-OCR (${use.length} صفحة)…`;
+      const blobs=[];for(const pg of use)blobs.push(await pageBlob(pg));
+      const u=await uoRead(blobs);
+      lines=uo.all?u.lines:lines.concat(u.lines);
+      scanned=[];r.src='Unlimited-OCR';r.uoSec=u.seconds;
+    }catch(e){r.uoErr=e.message;$('#status').textContent=`تعذّرت القراءة بـ Unlimited-OCR — السبب: ${e.message}. سأستعمل القراءة الضوئية العادية.`}
   }
   if(scanned.length){
     if(!$('#ocr').checked){r.src='ممسوح ضوئياً';}
@@ -276,6 +333,13 @@ function isImage(file){
 async function readFile(file){
   if(isPdf(file))return readPdf(file);
   const result={file:file.name,subj:'',num:'',date:'',sig:'',raw:'',src:'صورة — القراءة الضوئية متوقفة'};
+  if(uoOn()){
+    try{
+      $('#status').textContent=`${file.name}: القراءة بـ Unlimited-OCR…`;
+      const u=await uoRead([file],[file.name]);
+      return Object.assign(result,fields(u.lines),{raw:u.lines.map(norm).filter(Boolean).join('\n').slice(0,6000),src:'Unlimited-OCR',uoSec:u.seconds});
+    }catch(e){result.uoErr=e.message}
+  }
   if(!$('#ocr').checked)return result;
   try{
     const lines=await recognizeImage(file);
@@ -291,12 +355,12 @@ async function readFile(file){
 
 /* ===== الجدول ===== */
 function render(){
-  const tags=s=>`<span class="tag ${s==='ذكاء اصطناعي'?'ai':/ضوئية$/.test(s)?'ocr':/ممسوح|تالف|محمي/.test(s)?'bad':''}">${esc(s)}</span>`;
+  const tags=s=>`<span class="tag ${s==='Unlimited-OCR'?'uo':s==='ذكاء اصطناعي'?'ai':/ضوئية$/.test(s)?'ocr':/ممسوح|تالف|محمي/.test(s)?'bad':''}">${esc(s)}</span>`;
   $('#tb').innerHTML=rows.map((r,i)=>`<tr>
     <td class="n">${i+1}</td>
     ${F.map(([k])=>`<td contenteditable="plaintext-only" data-i="${i}" data-k="${k}" class="${k==='subj'?'subj ':''}${r[k]?'':'miss'}">${esc(r[k])}</td>`).join('')}
-    <td class="src">${esc(r.file)}<br>${tags(r.src)}${r.aiErr?`<br><span class="tag bad">خطأ: ${esc(r.aiErr)}</span>`:''}</td>
-    <td class="act">${ai&&r.src!=='ذكاء اصطناعي'&&FILES.has(r.id)&&isPdf(FILES.get(r.id))?`<button data-re="${i}">أعد القراءة</button> `:''}<button data-raw="${i}">${open===i?'إخفاء النص':'النص'}</button> <button data-del="${i}">حذف</button></td>
+    <td class="src">${esc(r.file)}<br>${tags(r.src)}${r.aiErr?`<br><span class="tag bad">خطأ: ${esc(r.aiErr)}</span>`:''}${r.uoErr?`<br><span class="tag bad">Unlimited-OCR: ${esc(r.uoErr)}</span>`:''}${r.uoSec?`<br><span class="tag">${esc(r.uoSec)} ثانية</span>`:''}</td>
+    <td class="act">${((ai&&r.src!=='ذكاء اصطناعي')||(uoOn()&&r.src!=='Unlimited-OCR'))&&FILES.has(r.id)?`<button data-re="${i}">أعد القراءة</button> `:''}<button data-raw="${i}">${open===i?'إخفاء النص':'النص'}</button> <button data-del="${i}">حذف</button></td>
   </tr>${open===i?`<tr class="raw"><td colspan="7"><pre>${esc(r.raw||'لا يوجد نص مستخرج.')}</pre></td></tr>`:''}`).join('');
   $('#empty').style.display=rows.length?'none':'block';
   $('#save').disabled=$('#clear').disabled=!rows.length;
@@ -314,7 +378,8 @@ async function handle(list){
     persist();render();
   }
   $('#bar i').style.width='100%';
-  const bad=rows.slice(-list.length).filter(r=>r.aiErr);
+  const ub=rows.slice(-list.length).filter(r=>r.uoErr);const bad=rows.slice(-list.length).filter(r=>r.aiErr);
+  if(ub.length&&!bad.length){$('#status').textContent=`تمت القراءة، لكن Unlimited-OCR لم تعمل مع ${ub.length} ملف — السبب: ${ub[0].uoErr}. استُعملت القراءة الضوئية العادية.`;return}
   $('#status').textContent=bad.length?`تمت القراءة، لكن الذكاء الاصطناعي لم يعمل — السبب: ${bad[0].aiErr}. اضغط «أعد القراءة» بجانب الكتاب.`:`تمت قراءة ${list.length} ملف. راجع الخانات وصحّح ما يلزم.`;
 }
 
@@ -329,8 +394,8 @@ $('#tb').addEventListener('click',ev=>{
   if(re){
     const i=+re.dataset.re,old=rows[i],f=FILES.get(old.id);if(!f)return;
     re.disabled=true;re.textContent='جارٍ القراءة…';
-    $('#ai').checked=true;
-    readPdf(f).then(r=>{r.id=old.id;rows[i]=r;persist();render();$('#status').textContent=r.aiErr?`فشل مرة أخرى — السبب: ${r.aiErr}`:'تمت القراءة بالذكاء الاصطناعي.'});
+    if(ai)$('#ai').checked=true;
+    readFile(f).then(r=>{r.id=old.id;rows[i]=r;persist();render();const er=r.aiErr||r.uoErr;$('#status').textContent=er?`فشل مرة أخرى — السبب: ${er}`:'تمت إعادة القراءة.'});
     return;
   }
   if(d){rows.splice(+d.dataset.del,1);open=-1;persist();render()}
@@ -368,6 +433,20 @@ $('#save').addEventListener('click',async()=>{
   if(dl){try{await dl.save({filename:name,data:blob});toast('تم حفظ ملف Excel')}catch(e){toast(e&&e.code==='declined'?'تم إلغاء الحفظ':'تعذّر الحفظ هنا')}return}
   if(window.claude){toast('التنزيل غير متاح في هذا العرض');return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+});
+
+$('#uo').checked=uo.on;$('#uoUrl').value=uo.url;$('#uoKey').value=uo.key;$('#uoAll').checked=uo.all;$('#uoBox').hidden=!uo.on;
+$('#uo').addEventListener('change',e=>{uo.on=e.target.checked;$('#uoBox').hidden=!uo.on;uoSave();render()});
+$('#uoUrl').addEventListener('change',e=>{uo.url=e.target.value.trim();uoSave();render()});
+$('#uoKey').addEventListener('change',e=>{uo.key=e.target.value.trim();uoSave()});
+$('#uoAll').addEventListener('change',e=>{uo.all=e.target.checked;uoSave()});
+$('#uoTest').addEventListener('click',async()=>{
+  uo.url=$('#uoUrl').value.trim();uo.key=$('#uoKey').value.trim();uoSave();
+  const st=$('#uoState');st.className='small';
+  if(!/^https?:\/\//.test(uo.url)){st.textContent='اكتب رابط الخادم أولاً';st.className='small bad';return}
+  st.textContent='جارٍ الاختبار…';
+  try{const j=await uoFetch('/health',{timeout:20000});st.textContent=`متصل ✓ — ${j.device||j.model}`;st.className='small ok'}
+  catch(e){st.textContent='غير متصل: '+e.message;st.className='small bad'}
 });
 
 const TK='pdf2xl.theme';
