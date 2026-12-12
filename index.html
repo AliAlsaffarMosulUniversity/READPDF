@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>قارئ PDF إلى Excel</title>
+<meta name="claude:search" content="أداة تقرأ ملفات PDF وتستخرج معلوماتها: عدد الصفحات والحجم والعنوان والمؤلف وتواريخ الإنشاء والتعديل ونوع المحتوى وبداية النص. تعرض النتائج في جدول وتصدّرها إلى ملف Excel، مع إمكانية الإلحاق بملف Excel سابق. واجهة عربية بيضاء مع شريط أزرق ومنطقة سحب وإفلات. PDF metadata extractor to xlsx log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf5);--mut:light-dark(#5d6170,#a3a6b8);--line:light-dark(#e3e5ec,#262a3d);--soft:light-dark(#f3f4f9,#161829);--acc:light-dark(#1d2bd8,#7f8bff);--band:#1d2bd8;--ok:light-dark(#0b7a43,#4fd18b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+button,input,label.btn{font:inherit;font-size:16px}
+button,label.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff;padding:34px 0 30px}
+header h1{margin:0;font-size:clamp(32px,6vw,48px);line-height:1.1;font-weight:700}
+header p{margin:10px 0 0;max-width:60ch;opacity:.92}
+</style>
+<header><div class="wrap">
+<h1>قارئ PDF إلى Excel</h1>
+<p>اسحب ملفات PDF هنا. يقرأ البرنامج معلومات كل ملف ويسجّلها في جدول. ثم نزّل الجدول كملف Excel.</p>
+</div></header>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;margin-top:22px}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}}
+#drop{border:2px dashed var(--acc);border-radius:16px;background:var(--soft);min-height:220px;display:grid;place-items:center;text-align:center;padding:24px;cursor:pointer}
+#drop.on{background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
+#drop b{display:block;font-size:22px;color:var(--acc)}
+#drop span{color:var(--mut)}
+.opts{border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:14px;align-content:start}
+.opts h2{margin:0;font-size:18px}
+.chk{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.chk input{width:22px;height:22px;margin-top:3px;accent-color:var(--acc)}
+.small{font-size:14px;color:var(--mut)}
+#baseName{font-size:14px;color:var(--ok)}
+#bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:14px}
+#bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#status{min-height:26px;margin-top:6px;font-size:15px;color:var(--mut)}
+</style>
+<main class="wrap">
+<section class="top">
+  <div>
+    <label id="drop" for="pick">
+      <div><b>اسحب ملفات PDF إلى هنا</b><span>أو اضغط لاختيار ملف أو أكثر</span></div>
+    </label>
+    <input id="pick" type="file" accept="application/pdf,.pdf" multiple hidden>
+    <div id="bar"><i></i></div>
+    <div id="status">جاهز.</div>
+  </div>
+  <div class="opts">
+    <h2>الخيارات</h2>
+    <label class="chk"><input type="checkbox" id="full"><span>إضافة ورقة ثانية فيها نص كل صفحة<br><span class="small">مفيدة للبحث داخل الملفات لاحقاً</span></span></label>
+    <div>
+      <label class="btn" for="base">إلحاق بملف Excel سابق</label>
+      <input id="base" type="file" accept=".xlsx,.xls" hidden>
+      <div class="small">اختياري: تُضاف الصفوف الجديدة أسفل السجل القديم.</div>
+      <div id="baseName"></div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="pri" id="save" disabled>تنزيل ملف Excel</button>
+      <button id="clear" disabled>مسح السجل</button>
+    </div>
+  </div>
+</section>
+
+<style>
+.sum{display:flex;flex-wrap:wrap;gap:28px;margin:28px 0 12px}
+.sum div{font-size:14px;color:var(--mut)}
+.sum b{display:block;font-size:30px;line-height:1.1;color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:start;vertical-align:top;white-space:nowrap}
+th{background:var(--soft);font-weight:600;position:sticky;top:0}
+td.long{white-space:normal;min-width:240px;max-width:340px}
+.tag{display:inline-block;padding:1px 9px;border-radius:20px;font-size:13px;background:var(--soft)}
+.tag.scan{color:#b4530a}
+td button{min-height:34px;padding:0 10px;font-size:14px}
+.empty{padding:40px 0;text-align:center;color:var(--mut)}
+footer{margin:40px 0 30px;font-size:14px;color:var(--mut)}
+</style>
+<section>
+  <div class="sum" id="sum"></div>
+  <div class="scroll" style="border:1px solid var(--line);border-radius:12px">
+    <table><thead id="th"></thead><tbody id="tb"></tbody></table>
+  </div>
+  <div class="empty" id="empty">لا توجد ملفات بعد. أضف ملف PDF للبدء.</div>
+</section>
+<footer>تتم القراءة داخل المتصفح فقط. لا يُرفع أي ملف إلى أي خادم.</footer>
+</main>
+
+<div id="toast" style="position:fixed;bottom:18px;inset-inline:18px;margin:auto;max-width:420px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;display:none;text-align:center"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const COLS=[['n','ت'],['name','اسم الملف'],['size','الحجم'],['pages','عدد الصفحات'],['paper','حجم الورق'],['ver','إصدار PDF'],['title','العنوان'],['author','المؤلف'],['subject','الموضوع'],['keywords','الكلمات المفتاحية'],['creator','برنامج الإنشاء'],['producer','المُنتِج'],['created','تاريخ الإنشاء'],['modified','تاريخ التعديل'],['kind','نوع المحتوى'],['words','عدد الكلمات'],['snippet','بداية النص'],['added','تاريخ التسجيل']];
+const KEY='pdf2xl.rows';
+let rows=[];try{rows=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){rows=[]}
+let texts=[];let baseWb=null;let dl=null;
+if(window.claude&&claude.use){claude.use('downloads').then(d=>{dl=d}).catch(()=>{})}
+
+const pad=n=>String(n).padStart(2,'0');
+const fmtD=d=>d?`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`:'';
+const fmtS=b=>b>=1048576?(b/1048576).toFixed(2)+' MB':(b/1024).toFixed(1)+' KB';
+const pdfDate=s=>{try{return s?pdfjsLib.PDFDateString.toDateObject(s):null}catch(e){return null}};
+const PAPERS=[['A3',297,420],['A4',210,297],['A5',148,210],['B5',176,250],['Letter',216,279],['Legal',216,356]];
+function paper(w,h){const a=Math.min(w,h),b=Math.max(w,h);const p=PAPERS.find(x=>Math.abs(x[1]-a)<=3&&Math.abs(x[2]-b)<=3);return (p?p[0]+' ':'')+`${w}×${h} مم`+(w>h?' (أفقي)':'')}
+
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t.h);t.h=setTimeout(()=>t.style.display='none',3500)}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(rows))}catch(e){}}
+
+$('#th').innerHTML='<tr>'+COLS.map(c=>`<th>${c[1]}</th>`).join('')+'<th></th></tr>';
+function render(){
+  $('#tb').innerHTML=rows.map((r,i)=>'<tr>'+COLS.map(([k])=>{
+    const v=k==='n'?i+1:r[k];
+    if(k==='kind')return `<td><span class="tag${String(v).includes('ممسوح')?' scan':''}">${esc(v)}</span></td>`;
+    return `<td${k==='snippet'||k==='title'?' class="long"':''}>${esc(v)}</td>`}).join('')+`<td><button data-del="${i}" aria-label="حذف">حذف</button></td></tr>`).join('');
+  $('#empty').style.display=rows.length?'none':'block';
+  $('#save').disabled=!rows.length;$('#clear').disabled=!rows.length;
+  const pg=rows.reduce((s,r)=>s+(+r.pages||0),0),sc=rows.filter(r=>String(r.kind).includes('ممسوح')).length;
+  $('#sum').innerHTML=rows.length?[[rows.length,'ملف مسجّل'],[pg.toLocaleString('ar'),'صفحة إجمالاً'],[sc,'ملف ممسوح ضوئياً']].map(x=>`<div><b>${x[0]}</b>${x[1]}</div>`).join(''):'';
+}
+
+async function readPdf(f){
+  const r={name:f.name,size:fmtS(f.size),added:fmtD(new Date())};
+  let doc;
+  try{doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise}
+  catch(e){r.kind=e&&e.name==='PasswordException'?'محمي بكلمة مرور':'ملف تالف أو غير مدعوم';return r}
+  r.pages=doc.numPages;
+  const md=await doc.getMetadata().catch(()=>({info:{}}));const inf=md.info||{};
+  r.ver=inf.PDFFormatVersion||'';r.title=inf.Title||'';r.author=inf.Author||'';r.subject=inf.Subject||'';r.keywords=inf.Keywords||'';r.creator=inf.Creator||'';r.producer=inf.Producer||'';
+  r.created=fmtD(pdfDate(inf.CreationDate));r.modified=fmtD(pdfDate(inf.ModDate));
+  const p1=await doc.getPage(1);const vp=p1.getViewport({scale:1});
+  r.paper=paper(Math.round(vp.width*25.4/72),Math.round(vp.height*25.4/72));
+  let all='';const lim=Math.min(doc.numPages,500);
+  for(let p=1;p<=lim;p++){
+    const pg=p===1?p1:await doc.getPage(p);
+    const tc=await pg.getTextContent();
+    const t=tc.items.map(x=>x.str).join(' ').replace(/\s+/g,' ').trim();
+    all+=t+' ';
+    if($('#full').checked)texts.push({file:f.name,page:p,text:t});
+    $('#status').textContent=`${f.name}: صفحة ${p} من ${doc.numPages}`;
+  }
+  all=all.trim();
+  r.words=all?all.split(/\s+/).length:0;
+  r.kind=all.length/lim<25?'ممسوح ضوئياً (صور)':'نصي';
+  r.snippet=all.slice(0,140);
+  doc.destroy();
+  return r;
+}
+
+async function handle(files){
+  files=[...files].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');
+  if(!files.length){toast('اختر ملفات PDF فقط');return}
+  const bar=$('#bar i');
+  for(let i=0;i<files.length;i++){
+    bar.style.width=(i/files.length*100)+'%';
+    rows.push(await readPdf(files[i]));persist();render();
+  }
+  bar.style.width='100%';
+  $('#status').textContent=`تمت قراءة ${files.length} ملف.`;
+}
+
+const drop=$('#drop');
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('on')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('on')}));
+drop.addEventListener('drop',ev=>handle(ev.dataTransfer.files));
+$('#pick').addEventListener('change',ev=>{handle(ev.target.files);ev.target.value=''});
+$('#tb').addEventListener('click',ev=>{const b=ev.target.closest('[data-del]');if(!b)return;const r=rows.splice(+b.dataset.del,1)[0];texts=texts.filter(t=>t.file!==r.name);persist();render()});
+let armed=false;
+$('#clear').addEventListener('click',ev=>{
+  if(!armed){armed=true;ev.target.textContent='اضغط مرة أخرى للتأكيد';setTimeout(()=>{armed=false;ev.target.textContent='مسح السجل'},3000);return}
+  rows=[];texts=[];persist();render();armed=false;ev.target.textContent='مسح السجل';$('#bar i').style.width='0';$('#status').textContent='تم مسح السجل.';
+});
+$('#base').addEventListener('change',async ev=>{
+  const f=ev.target.files[0];if(!f)return;
+  try{baseWb=XLSX.read(await f.arrayBuffer(),{type:'array'});$('#baseName').textContent='سيتم الإلحاق بـ: '+f.name;baseWb._name=f.name}
+  catch(e){baseWb=null;toast('تعذّرت قراءة ملف Excel')}
+});
+
+function build(){
+  const head=COLS.map(c=>c[1]);
+  let wb,sheet='سجل ملفات PDF',start=0,aoa=[head];
+  if(baseWb){
+    wb=baseWb;sheet=wb.SheetNames[0];
+    const old=XLSX.utils.sheet_to_json(wb.Sheets[sheet],{header:1,defval:''});
+    if(old.length){aoa=old;start=old.length-1}
+  }else wb=XLSX.utils.book_new();
+  rows.forEach((r,i)=>aoa.push(COLS.map(([k])=>k==='n'?start+i+1:(r[k]??''))));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols']=COLS.map(([k])=>({wch:{n:5,name:34,title:34,snippet:60,paper:22,keywords:24,producer:24,creator:24}[k]||16}));
+  ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:aoa.length-1,c:head.length-1}})};
+  if(baseWb)wb.Sheets[sheet]=ws;else XLSX.utils.book_append_sheet(wb,ws,sheet);
+  if(texts.length){
+    let n='نصوص الصفحات',k=2;while(wb.SheetNames.includes(n))n='نصوص الصفحات '+k++;
+    const t=XLSX.utils.aoa_to_sheet([['اسم الملف','رقم الصفحة','النص'],...texts.map(x=>[x.file,x.page,x.text.slice(0,32000)])]);
+    t['!cols']=[{wch:34},{wch:10},{wch:100}];
+    XLSX.utils.book_append_sheet(wb,t,n);
+  }
+  wb.Workbook=Object.assign({},wb.Workbook,{Views:[{RTL:true}]});
+  return XLSX.write(wb,{bookType:'xlsx',type:'array'});
+}
+
+$('#save').addEventListener('click',async()=>{
+  const d=new Date();
+  const name=baseWb?baseWb._name.replace(/\.xls$/i,'.xlsx'):`سجل ملفات PDF ${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.xlsx`;
+  let data;try{data=build()}catch(e){toast('تعذّر إنشاء ملف Excel');return}
+  const blob=new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  if(dl){
+    try{await dl.save({filename:name,data:blob});toast('تم حفظ ملف Excel')}
+    catch(e){toast(e&&e.code==='declined'?'تم إلغاء الحفظ':'تعذّر الحفظ هنا')}
+    return;
+  }
+  if(window.claude){toast('التنزيل غير متاح في هذا العرض');return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+});
+
+render();
+}
+</script>
+</body>
+</html>
